@@ -1,0 +1,56 @@
+name: Gerar APK do Project Roads (Godot)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Exportar o APK
+        run: |
+          test -f godot.zip
+          unzip -q godot.zip -d work
+          mkdir -p ~/.local/share/godot/export_templates ~/.config/godot "$GITHUB_WORKSPACE/build"
+          if [ -d /root/.local/share/godot/export_templates/4.3.stable ] && [ ! -d ~/.local/share/godot/export_templates/4.3.stable ]; then
+            cp -r /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
+          fi
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
+          JDK="$(dirname "$(dirname "$(readlink -f "$(which javac)")")")"
+          echo "SDK=$SDK JDK=$JDK"
+          cat > ~/.config/godot/editor_settings-4.tres <<SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$SDK"
+          export/android/java_sdk_path = "$JDK"
+          export/android/debug_keystore = "$GITHUB_WORKSPACE/work/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          SETTINGS
+          cd work/project
+          godot --headless --import || true
+          godot --headless --export-debug "Android" "$GITHUB_WORKSPACE/build/ProjectRoads.apk"
+          ls -la "$GITHUB_WORKSPACE/build"
+
+      - name: Publicar o APK
+        uses: ncipollo/release-action@v1
+        with:
+          tag: godot-latest
+          name: "Project Roads (Godot) v${{ github.run_number }}"
+          artifacts: build/ProjectRoads.apk
+          allowUpdates: true
+          replacesArtifacts: true
+          makeLatest: true
+          commit: ${{ github.sha }}
+          body: "APK mais recente do Project Roads (Godot)."
+          
