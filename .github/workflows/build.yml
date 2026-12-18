@@ -19,7 +19,14 @@ jobs:
       - name: Exportar o APK
         run: |
           test -f godot.zip
-          unzip -q godot.zip -d work
+          mkdir -p work
+          for z in godot*.zip; do
+            if [ "$z" != "godot-patch.zip" ]; then echo "Extraindo base $z"; unzip -q -o "$z" -d work; fi
+          done
+          if [ -f godot-patch.zip ]; then echo "Aplicando godot-patch.zip"; unzip -q -o godot-patch.zip -d work; fi
+          if [ -s work/_deleted.txt ]; then
+            while IFS= read -r f; do if [ -n "$f" ]; then rm -f "work/$f"; fi; done < work/_deleted.txt
+          fi
           mkdir -p ~/.local/share/godot/export_templates ~/.config/godot "$GITHUB_WORKSPACE/build"
           if [ -d /root/.local/share/godot/export_templates/4.3.stable ] && [ ! -d ~/.local/share/godot/export_templates/4.3.stable ]; then
             cp -r /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
@@ -53,4 +60,3 @@ jobs:
           makeLatest: true
           commit: ${{ github.sha }}
           body: "APK mais recente do Project Roads (Godot)."
-          
